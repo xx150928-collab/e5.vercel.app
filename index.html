@@ -2949,95 +2949,28 @@
       showToast('근무 기록을 모두 비웠습니다. (초기 상태)');
     }
 
-    function openBundleIoModal(mode) {
-      const modal = document.getElementById('bundle-io-modal');
-      const title = document.getElementById('bio-title');
-      const desc = document.getElementById('bio-desc');
-      const ta = document.getElementById('bio-textarea');
-      const acts = document.getElementById('bio-actions');
-      if (!modal || !ta || !acts) return;
-
-      if (mode === 'copy') {
-        const code = encodePersonalBundle();
-        title.textContent = '📋 내 근무·설정 복사본';
-        desc.textContent = '아래 [코드 복사하기]를 누르거나, 네모 칸을 길게 눌러 전체 선택 → 복사해 두세요. (카톡 나에게 보내기 등에 저장해 두면 안전합니다)';
-        ta.readOnly = true;
-        ta.value = code;
-        acts.innerHTML = `
-          <button type="button" onclick="execBundleModalCopy()" class="tap-btn py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">📋 코드 복사하기</button>
-          <button type="button" onclick="closeBundleIoModal()" class="tap-btn py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-extrabold">닫기</button>
-        `;
-        modal.classList.remove('hidden');
-        setTimeout(() => { ta.focus(); ta.select(); execBundleModalCopy(true); }, 60);
-      } else {
-        title.textContent = '📥 내 근무·설정 붙여넣기';
-        desc.textContent = '아래 네모 칸을 길게 눌러 복사해 둔 코드를 [붙여넣기] 한 뒤, [적용하기] 버튼을 눌러주세요.';
-        ta.readOnly = false;
-        ta.value = '';
-        acts.innerHTML = `
-          <button type="button" onclick="execBundleModalPasteApply()" class="tap-btn py-2.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold">✅ 적용하기</button>
-          <button type="button" onclick="closeBundleIoModal()" class="tap-btn py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-extrabold">취소</button>
-        `;
-        modal.classList.remove('hidden');
-        setTimeout(() => {
-          ta.focus();
-          if (navigator.clipboard && navigator.clipboard.readText) {
-            navigator.clipboard.readText().then(txt => {
-              if (txt && (txt.trim().startsWith('MYPAYROLL_V1:') || txt.trim().startsWith('{'))) {
-                ta.value = txt.trim();
-              }
-            }).catch(() => {});
-          }
-        }, 60);
-      }
-    }
-
-    function closeBundleIoModal() {
-      const modal = document.getElementById('bundle-io-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function execBundleModalCopy(silentFail) {
-      const ta = document.getElementById('bio-textarea');
-      if (!ta || !ta.value) return;
-      const text = ta.value;
-      ta.focus();
-      ta.select();
-      try { ta.setSelectionRange(0, text.length); } catch(e) {}
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => {
-          showToast('📋 복사 완료! 카톡 나에게 보내기나 메모장에 붙여넣어 보관하세요.');
-        }).catch(() => {
-          let ok = false;
-          try { ok = document.execCommand('copy'); } catch(e) {}
-          if (ok) showToast('📋 복사 완료! 새 앱에서 [붙여넣기]를 눌러 적용하세요.');
-          else if (!silentFail) showToast('네모 칸 안을 길게 눌러 직접 복사해 주세요.');
-        });
-      } else {
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch(e) {}
-        if (ok) showToast('📋 복사 완료! 새 앱에서 [붙여넣기]를 눌러 적용하세요.');
-        else if (!silentFail) showToast('네모 칸 안을 길게 눌러 직접 복사해 주세요.');
-      }
-    }
-
-    function execBundleModalPasteApply() {
-      const ta = document.getElementById('bio-textarea');
-      const raw = (ta ? ta.value : '').trim();
-      if (!raw) {
-        showToast('먼저 네모 칸을 길게 눌러 복사한 코드를 붙여넣어 주세요.');
-        return;
-      }
-      applyPersonalBundleString(raw);
-      closeBundleIoModal();
-    }
-
     function copyPersonalBundle() {
-      openBundleIoModal('copy');
+      const code = encodePersonalBundle();
+      copyTextSafe(code, '📋 내 근무·설정 전체 복사본 복사 완료! 새 수정 앱에서 [복사본 붙여넣기 적용]을 누르세요.');
     }
 
     function pastePersonalBundle() {
-      openBundleIoModal('paste');
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(txt => {
+          if (txt && (txt.trim().startsWith('MYPAYROLL_V1:') || txt.trim().startsWith('{'))) {
+            applyPersonalBundleString(txt);
+          } else {
+            const m = prompt('복사해 둔 내 근무·설정 복사본 코드를 붙여넣어 주세요:');
+            if (m) applyPersonalBundleString(m);
+          }
+        }).catch(() => {
+          const m = prompt('복사해 둔 내 근무·설정 복사본 코드를 붙여넣어 주세요:');
+          if (m) applyPersonalBundleString(m);
+        });
+      } else {
+        const m = prompt('복사해 둔 내 근무·설정 복사본 코드를 붙여넣어 주세요:');
+        if (m) applyPersonalBundleString(m);
+      }
     }
 
     function downloadPersonalBundleFile() {
@@ -3851,18 +3784,5 @@
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
   </script>
-
-  <!-- 내 근무·설정 복사·붙여넣기 전용 팝업 (모바일·로컬파일 100% 호환) -->
-  <div id="bundle-io-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-white rounded-2xl p-4 shadow-2xl border border-slate-200 space-y-2.5">
-      <div class="flex items-center justify-between">
-        <strong id="bio-title" class="text-sm font-black text-slate-900">📋 내 근무·설정 복사</strong>
-        <button type="button" onclick="closeBundleIoModal()" class="tap-btn text-xs font-extrabold text-slate-400 px-2 py-1">닫기 ✕</button>
-      </div>
-      <p id="bio-desc" class="text-[11px] font-bold text-slate-500 leading-relaxed"></p>
-      <textarea id="bio-textarea" rows="5" class="w-full border border-slate-300 rounded-xl p-2.5 text-[11px] font-mono text-slate-800 bg-slate-50 focus:outline-none focus:border-blue-500 break-all" placeholder="여기를 길게 눌러 복사한 코드를 붙여넣으세요"></textarea>
-      <div id="bio-actions" class="grid grid-cols-2 gap-2"></div>
-    </div>
-  </div>
 </body>
 </html>
